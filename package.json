@@ -95,7 +95,7 @@
     "lighthouse": "^13.5.0",
     "lint-staged": "^17.5.1",
     "postcss": "^8.5.28",
-    "prettier": "^3.9.9",
+    "prettier": "^3.10.2",
     "puppeteer-core": "^25.12.0",
     "sharp": "^0.35.4",
     "subset-font": "^2.9.0",
