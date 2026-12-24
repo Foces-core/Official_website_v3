@@ -19,6 +19,7 @@ section links an install page, docs, a beginner video, and a readable reference 
 ```sh
 pnpm install
 pnpm dev        # local dev server at http://localhost:5173
+pnpm check      # lint, format, unit coverage, and CRAP gate
 pnpm lint       # ESLint over all js/jsx
 pnpm format     # one-time Prettier format of the whole repo
 pnpm format:check  # CI-only: verify formatting without writing

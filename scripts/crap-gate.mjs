@@ -24,14 +24,12 @@ const coverageFile = resolve(root, 'coverage/coverage-summary.json');
 const COMPLEXITY_CAP = 33;
 
 // Ratchet, not a round number. CRAP(m) = c^2*(1-cov)^3 + c is >= c by
-// construction, so with the cap at 19 the worst case at 94.32% coverage is
-// 33^2*0.000196 + 33 = 33.21. The ceiling sits just above today's measured
-// value: any new complexity over the cap, or a coverage drop, fails.
-// Tighten it as real code is refactored.
+// construction. With the complexity cap at 33, a score below 34 requires
+// line coverage above 90.28%. Tighten this ceiling as code is refactored.
 const CRAP_RATCHET = 34;
 
 function runLintComplexity() {
-  const eslintBin = resolve(root, 'node_modules/.bin/eslint');
+  const eslintEntry = resolve(root, 'node_modules/eslint/bin/eslint.js');
   // Probe with an effectively-unlimited cap so ESLint reports EVERY function's
   // complexity, not just those already over the configured cap. Without this
   // the gate reads "worst = 0" as soon as the cap is set high, and the CRAP
@@ -45,11 +43,15 @@ function runLintComplexity() {
   ];
   try {
     return JSON.parse(
-      execFileSync(eslintBin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }),
+      execFileSync(process.execPath, [eslintEntry, ...args], {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      }),
     );
   } catch (error) {
     // ESLint exits 1 when it finds problems but still prints JSON to stdout.
-    return JSON.parse(error.stdout);
+    if (error.stdout) return JSON.parse(error.stdout);
+    throw new Error(`ESLint complexity scan failed: ${error.message}`, { cause: error });
   }
 }
 
@@ -71,18 +73,31 @@ function complexityReport(report) {
 }
 
 function readLineCoverage() {
-  if (!existsSync(coverageFile)) return null;
+  if (!existsSync(coverageFile)) {
+    throw new Error(
+      'coverage/coverage-summary.json not found — run `pnpm test:unit --coverage` first.',
+    );
+  }
   try {
     const summary = JSON.parse(readFileSync(coverageFile, 'utf8'));
     const pct = summary.total?.lines?.pct;
-    return typeof pct === 'number' ? Math.round(pct * 100) / 100 : null;
-  } catch {
-    return null;
+    if (typeof pct !== 'number' || !Number.isFinite(pct)) {
+      throw new Error('coverage summary does not contain a finite total line percentage.');
+    }
+    return Math.round(pct * 100) / 100;
+  } catch (error) {
+    throw new Error(`could not read coverage summary: ${error.message}`, { cause: error });
   }
 }
 
 const rows = complexityReport(runLintComplexity());
-const coverage = readLineCoverage();
+let coverage;
+try {
+  coverage = readLineCoverage();
+} catch (error) {
+  console.error(`✗ CRAP gate cannot score this run: ${error.message}`);
+  process.exit(1);
+}
 
 // ESLint only reports functions ABOVE the configured cap, so an empty list
 // means "worst <= cap", not "worst = 0". Treat the cap as the conservative
@@ -94,15 +109,6 @@ console.log(`Functions above the complexity cap: ${rows.length}`);
 console.log(`Complexity ceiling: ${COMPLEXITY_CAP}; worst observed: ${worst}`);
 for (const row of rows.slice(0, 5)) {
   console.log(`  complexity ${row.complexity}  ${row.file}:${row.line}`);
-}
-
-if (coverage === null) {
-  console.warn(
-    '! coverage/coverage-summary.json not found — run `pnpm test:unit` first. ' +
-      'Falling back to the complexity ceiling alone.',
-  );
-  console.log('✓ CRAP gate passed (complexity half only; coverage unavailable).');
-  process.exit(0);
 }
 
 // CRAP is monotonic in c, so the ceiling yields the worst-case CRAP.

@@ -1,5 +1,4 @@
 # Contributor Instructions — FOCES Official Website
-
 Working rules for contributors working in this repository.
 Read this before touching anything.
 
@@ -11,7 +10,6 @@ Three numbered sections with stable anchors — cite them in review
 - **§3 Output** — what to emit (commits, PRs, docs).
 
 ## §0 Branch hygiene (required)
-
 Merged branches are deleted in the same task that merges them — never accumulated.
 
 - **Before creating a branch or PR**, sweep and delete stale ones first:
@@ -37,7 +35,6 @@ Merged branches are deleted in the same task that merges them — never accumula
   work is unrecoverable once the remote is gone.
 
 ## §1 Background
-
 - **Live Production URL:** [https://focess-five.vercel.app/](https://focess-five.vercel.app/) — deployed continuously from `main` via Vercel edge.
 - **Read first:** architecture/decisions live in `docs/adr/`, domain terms in
   `CONTEXT.md`, and the performance/a11y contract in `CONTRIBUTING.md`. This
@@ -45,12 +42,9 @@ Merged branches are deleted in the same task that merges them — never accumula
 - **Package managers:** root uses **pnpm** (`pnpm install`, `pnpm test`, ...).
   The studio uses **yarn** (inside `foces-webv23/` only). Do not mix.
 - **Networked commands:** IF the `sfw` wrapper exists on PATH, prefix
-  networked package/tool commands with it — ELSE run the bare command.
-  Never install it, never fail when it is absent (it is not installed in
-  every environment).
+  networked package/tool commands with it — ELSE ask before instll if no install run bare commands
 
 ## §1 Map
-
 - `src/App.jsx` — landing page composition (home, about, featuring, events, execom); every lazy
   chunk here loads via `lazyWithRetry` (ADR-0008); cross-route anchor scroll
   decisions come from `scrollToSectionLogic`.
@@ -105,19 +99,9 @@ Merged branches are deleted in the same task that merges them — never accumula
 - `public/`, `src/assets/` — static + optimized images.
 
 ## §2 Behaviour
-
 - **Semantic code navigation:** When Serena MCP is configured for this checkout, use it for symbol and reference lookup, cross-file analysis, and larger refactors. Use repository search and direct file inspection for small text, workflow, or documentation changes. If Serena is unavailable, continue with the tools already in use.
 
-### §2.1a Known environment issue (Windows builds)
-
-- **`pnpm build` fails with `ERR_SWC_NATIVE_CACHE` / "DACL grants replacement rights"** on this machine:
-  upstream swc-project/swc#12442 (fixed in #12452, 2026-10-01). Until the patched
-  release: set `SWC_NATIVE_BINDING_CACHE=C:\Users\sebin\.swc-cache` (a directory
-  under the user profile whose ancestors only grant user/SYSTEM/Administrators).
-  Already fixed locally by that env var; no repo change needed.
-
 ### §2.1 Architecture contract (non-negotiable)
-
 One line each — the full contract lives in `CONTRIBUTING.md`:
 
 - **`foces-webv23/` is OFF-LIMITS:** archived Sanity CMS studio, pinned to
@@ -140,8 +124,8 @@ One line each — the full contract lives in `CONTRIBUTING.md`:
 - **Security:** never commit `.env`, tokens, or the Sanity studio auth.
   EmailJS keys are only referenced via `VITE_*` env vars.
 - **Complexity: CRAP < 8.** `CRAP = CC² × (1−coverage)³ + CC`, so at 100%
-  coverage CRAP = CC. Agents: hard ceiling CC ≤ 8, ideal ≤ 5. Humans may
-  reach 15 only with a justifying ADR. No ESLint gate — review + this file govern.
+  coverage CRAP = CC. Agents: hard ceiling CC ≤ 8, ideal ≤ 5.
+  ADR. No ESLint gate — review + this file govern.
 - **Mutation testing.** IF the change touches pure decision modules
   (`src/utils`, `src/data`, `src/hooks`, `*.js` in `Components`/`Pages` —
   same globs as `stryker.config.mjs`) THEN run it scoped:
@@ -149,14 +133,9 @@ One line each — the full contract lives in `CONTRIBUTING.md`:
   critical decision modules (review policy — see the config header; ~23%
   equivalent mutants expected). Deliberately not in CI (slow, noisy under
   contention — run on a quiet machine). Agents must not merge below bar;
-  humans need an ADR.
-- **CodeRabbit enforces strict automated PR reviews** (root `.coderabbit.yaml`
-  is the single active config): assertive profile,
-  `request_changes_workflow: true`. Address findings before merging; never
-  dismiss without reason.
+- use babysit pr skill
 
 ### §2.2 Verify (run before you commit)
-
 `pnpm verify` runs the fast deterministic gate (lint + format check + unit
 tests + check:specs/check:assets/check:sw/check:guidance + build + `git diff --check`) in
 one command. The individual steps, if you prefer:
@@ -183,7 +162,6 @@ so workflow bugs (and shell-injection in `run:` steps) fail before CI
 queues a run.
 
 ### §2.3 Push / PR flow (behaviour — format lives in §3)
-
 - **Never push straight to `main`.** Branch protection requires a PR —
   a direct push bypasses CodeRabbit, the PR-time checks, and review entirely.
 - **Flow:** `git fetch origin` → branch off an up-to-date `main` →
@@ -231,20 +209,6 @@ review` on the PR and wait for the review run to finish — it typically
   and report instead of polling forever. Never self-approve your own PR,
   and never merge it without the required approval unless the human
   explicitly instructs the bypass.
-- **Agent merges (sebin-gg bypass) — merge only post-CI.** Agents act as
-  `sebin-gg`, which is on the PR review bypass list: no approval is needed,
-  and `--admin` is never the tool for that. Before merging an agent PR:
-  (1) the head branch must contain the latest `main` (fetch + rebase first —
-  Renovate/Dependabot land things constantly); (2) `gh pr checks --watch`
-  until every required check is green on the final SHA (merging seconds
-  after a push fails with "not mergeable"); (3) no unresolved CodeRabbit
-  blocking review. Only then `gh pr merge --squash --delete-branch`. If a
-  check is red, fix it or stop and report — never bypass. `--admin` is
-  reserved for explicit human instruction in the moment. Note: `gh pr merge`
-  refuses client-side while `reviewDecision` is `REVIEW_REQUIRED` even for
-  bypass-listed users — merge through the REST endpoint instead:
-  `gh api repos/<owner>/<repo>/pulls/<n>/merge -X PUT -f merge_method=squash
--f commit_title="..."`, which honors the bypass server-side.
 - **The remote moves on its own** (Dependabot, Renovate, other agents push
   daily). Before pushing anything, `git fetch origin` and rebase/merge the
   latest `main`; never force-push. If a push is rejected, fetch + rebase +
@@ -259,18 +223,6 @@ review` on the PR and wait for the review run to finish — it typically
   findings (non-blocking nits may remain).
 
 ### §2.4 Context discipline (agents)
-
-Main-context budget is the scarcest resource in a long agent session — the
-whole transcript plus every tool result stays resident, and nothing is
-evicted except overflow compaction. Burn it carelessly and the session ends
-mid-task. Work like this:
-
-- **Search, don't read.** Locate with `grep`/`glob` or a compressed
-  subagent (`cavecrew-investigator`) instead of `cat`-ing whole files or
-  logs. Read only the window you need (`offset`/`limit`).
-- **Delegate broad exploration.** A subagent result is injected verbatim, so
-  prefer compressed output contracts (`cavecrew-*`) over prose agents when the
-  answer is a finding list.
 - **Never dump long tool output.** Quote the shortest decisive line (the
   error, the failing assertion) and move on.
 - **Write findings to disk.** Conclusions belong in code comments, ADRs, or
@@ -280,9 +232,7 @@ mid-task. Work like this:
   contents back to the user; never repeat a large blob already in context.
 
 ## §3 Output
-
 ### §3.1 Commits
-
 - **Conventional Commits only:** `feat|fix|perf|a11y|chore|docs|test|refactor|ci|build|style|revert(scope):`
   (see `commitlint.config.cjs`). Husky enforces it locally; CI re-checks on
   PRs. Bypass (`--no-verify`) ONLY when hooks are broken (hook crashes or
@@ -290,7 +240,6 @@ mid-task. Work like this:
   the PR body. Never a habit.
 
 ### §3.2 PRs
-
 - Open against `main` with the `.github/pull_request_template.md` body filled
   in: **How to test** and the **Checklist** are enforced by CodeRabbit's
   description check. Tick only what was actually run.
@@ -298,7 +247,6 @@ mid-task. Work like this:
   period) — enforced by CodeRabbit's title check in `error` mode.
 
 ### §3.3 Docs / ADR
-
 - IF the change alters a contract, adds/removes a check, changes perf/a11y
   behavior, or overrules a prior ADR THEN record it in `docs/adr/` using the
   template there (status: Accepted / Proposed / Deprecated; one file per
