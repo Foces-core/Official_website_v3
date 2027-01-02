@@ -23,6 +23,15 @@ overrides:
   nanoid: ^6.0.0
   qs: 6.17.1
   serialize-javascript: 7.1.4
+  # Jan-2027 advisory wave (all build/dev toolchain): force the patched
+  # same-major releases so `pnpm audit` stays green in CI.
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
+  'ws@>=8.0.0 <8.23.4': 8.23.4
+  'js-yaml@>=4.0.0 <4.3.3': 4.3.3
+  # svgo -> css-select -> domutils/css-what. These majors stay API-compatible
+  # for the SVG optimization path; verified by `pnpm build` image processing.
+  domutils: 4.1.0
+  css-what: 8.1.0
   'brace-expansion@>=1.0.0 <1.1.21': 5.1.0
   'brace-expansion@>=2.0.0 <2.1.7': 5.1.0
   'brace-expansion@>=4.0.0 <5.0.12': 5.1.0
@@ -41,3 +50,22 @@ audit:
     # minimatch 11 removed, so a global override breaks the lint config. Remove
     # this exception once eslint-plugin-import-x supports minimatch 11.
     - GHSA-g3hv-75wg-m249
+    # Jan-2027 minimatch/@isaacs advisory wave (cache-key/DFA/ReDoS): same
+    # dev-only eslint + stryker resolution, same makeRe blocker. Inputs are
+    # local config/globs, never untrusted request data. Revisit with the
+    # import-x/minimatch 11 upgrade.
+    - GHSA-c859-jr93-m5j4
+    - GHSA-p9q2-3w37-w9wr
+    - GHSA-3924-r96c-gp9w
+    - GHSA-49wm-jrhm-7jr8
+    - GHSA-2mvf-44v5-7m6v
+    - GHSA-69rp-mmxg-f33g
+    - GHSA-x3pc-7mcg-p4r2
+    # glob advisory wave reaches the tree only through lighthouse ->
+    # @sentry/node -> @sentry/bundler-plugins (perf/build tooling); patterns
+    # are repo config. Patched releases require the glob 15 major, which is a
+    # Renovate-tracked upgrade of that chain, not a security boundary here.
+    - GHSA-c2rc-mfgr-7g6v
+    - GHSA-hp5p-9wvv-f553
+    - GHSA-ph72-6qx5-m2gq
+    - GHSA-w4g8-mp59-hhc3

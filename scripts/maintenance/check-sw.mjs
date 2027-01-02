@@ -6,50 +6,75 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const swPath = path.join(root, 'public', 'sw.js');
+// Returns a list of human-readable contract violations for a sw.js source.
+// Exported so the contract has regression tests (tests/unit/checkSw.spec.js).
+export function evaluateSwSource(src) {
+  // Strip comments first (the word "workbox" appears in the explanatory
+  // comment), then normalize whitespace and optional chaining so multi-line
+  // calls and `caches?.match(...)` are recognized exactly like
+  // `caches.match(...)`.
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const normalized = code.replace(/\s+/g, ' ').replace(/\s+\./g, '.').replace(/\?\./g, '.');
 
-let src;
-try {
-  src = fs.readFileSync(swPath, 'utf8');
-} catch (err) {
-  console.error(`check:sw cannot read ${swPath}: ${err.message}`);
-  process.exit(1);
+  const failures = [];
+
+  if (!/addEventListener\(\s*['"]activate['"]/.test(normalized)) {
+    failures.push('missing activate listener — must clean up legacy workers on activate');
+  }
+
+  const required = [
+    { token: 'caches.keys()', why: 'must enumerate legacy caches' },
+    { token: 'caches.delete(', why: 'must wipe legacy caches' },
+    { token: 'registration.unregister()', why: 'must unregister itself' },
+  ];
+  for (const { token, why } of required) {
+    if (!normalized.includes(token)) {
+      failures.push(`missing ${JSON.stringify(token)} — ${why}`);
+    }
+  }
+
+  const forbidden = [
+    { token: 'caches.open(', why: 'precaching/runtime caching is forbidden (ADR-0029)' },
+    { token: 'caches.match(', why: 'must never serve cached responses' },
+    { token: 'importScripts(', why: 'the stub must stay dependency-free' },
+  ];
+  for (const { token, why } of forbidden) {
+    if (normalized.includes(token)) {
+      failures.push(`forbidden ${JSON.stringify(token)} — ${why}`);
+    }
+  }
+  // Case-insensitive: `new Workbox()` must match just like `workbox`.
+  if (/workbox/i.test(normalized)) {
+    failures.push('forbidden "workbox" — Workbox/precache runtime is forbidden');
+  }
+
+  return failures;
 }
 
-// Strip comments first (the word "workbox" appears in the explanatory
-// comment), then normalize whitespace so multi-line calls match.
-const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-const normalized = code.replace(/\s+/g, ' ').replace(/\s+\./g, '.');
+function main() {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const swPath = path.join(root, 'public', 'sw.js');
 
-const required = [
-  { token: 'caches.keys()', why: 'must enumerate legacy caches' },
-  { token: 'caches.delete(', why: 'must wipe legacy caches' },
-  { token: 'registration.unregister()', why: 'must unregister itself' },
-];
+  let src;
+  try {
+    src = fs.readFileSync(swPath, 'utf8');
+  } catch (err) {
+    console.error(`check:sw cannot read ${swPath}: ${err.message}`);
+    process.exit(1);
+  }
 
-const forbidden = [
-  { token: 'caches.open(', why: 'precaching/runtime caching is forbidden (ADR-0029)' },
-  { token: 'caches.match(', why: 'must never serve cached responses' },
-  { token: 'workbox', why: 'Workbox/precache runtime is forbidden' },
-  { token: 'importScripts(', why: 'the stub must stay dependency-free' },
-];
+  const failures = evaluateSwSource(src);
+  if (failures.length) {
+    console.error('check:sw failed — service worker contract violated:');
+    for (const line of failures) console.error(`  - ${line}`);
+    process.exit(1);
+  }
 
-const failures = [];
-if (!/addEventListener\(\s*['"]activate['"]/.test(normalized)) {
-  failures.push('missing activate listener — must clean up legacy workers on activate');
-}
-for (const { token, why } of required) {
-  if (!normalized.includes(token)) failures.push(`missing ${JSON.stringify(token)} — ${why}`);
-}
-for (const { token, why } of forbidden) {
-  if (normalized.includes(token)) failures.push(`forbidden ${JSON.stringify(token)} — ${why}`);
+  console.log('✓ check:sw: sw.js is the self-destructing ADR-0029 stub.');
 }
 
-if (failures.length) {
-  console.error('check:sw failed — service worker contract violated:');
-  for (const line of failures) console.error(`  - ${line}`);
-  process.exit(1);
+// Run as a CLI only when executed directly (not when imported by tests).
+const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
+if (invokedPath === fileURLToPath(import.meta.url)) {
+  main();
 }
-
-console.log('✓ check:sw: sw.js is the self-destructing ADR-0029 stub.');
