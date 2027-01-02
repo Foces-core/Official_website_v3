@@ -25,7 +25,7 @@ overrides:
   serialize-javascript: 7.1.4
   # Jan-2027 advisory wave (all build/dev toolchain): force the patched
   # same-major releases so `pnpm audit` stays green in CI.
-  'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.2
   'ws@>=8.0.0 <8.23.4': 8.23.4
   'js-yaml@>=4.0.0 <4.3.3': 4.3.3
   # svgo -> css-select -> domutils/css-what. These majors stay API-compatible
