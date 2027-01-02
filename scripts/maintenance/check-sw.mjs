@@ -6,14 +6,56 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+function stripComments(src) {
+  let out = '';
+  let i = 0;
+  let quote = null;
+  let escaped = false;
+  while (i < src.length) {
+    const ch = src[i];
+    const next = src[i + 1];
+    if (quote) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      while (i < src.length && src[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i += 1;
+      i += Math.min(2, src.length - i);
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
 // Returns a list of human-readable contract violations for a sw.js source.
 // Exported so the contract has regression tests (tests/unit/checkSw.spec.js).
 export function evaluateSwSource(src) {
-  // Strip comments first (the word "workbox" appears in the explanatory
-  // comment), then normalize whitespace and optional chaining so multi-line
-  // calls and `caches?.match(...)` are recognized exactly like
+  // Strip comments but preserve string literals (URLs like https:// must not
+  // be mangled), then normalize whitespace and optional chaining so
+  // multi-line calls and `caches?.match(...)` are recognized exactly like
   // `caches.match(...)`.
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const code = stripComments(src);
   const normalized = code.replace(/\s+/g, ' ').replace(/\s+\./g, '.').replace(/\?\./g, '.');
 
   const failures = [];

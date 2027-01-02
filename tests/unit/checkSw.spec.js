@@ -34,4 +34,33 @@ describe('check:sw — ADR-0029 self-destructing stub contract', () => {
     const failures = evaluateSwSource(`${shippedStub}\nnew Workbox();`);
     expect(failures.some((f) => f.includes('workbox'))).toBe(true);
   });
+
+  it('does not treat // inside URL strings as a comment', () => {
+    // The URL's // must not truncate the rest of the line (which holds a
+    // required token) and must not create a false forbidden match.
+    const src = `
+      self.addEventListener('activate', (event) => {
+        const docs = "https://example.com/docs";
+        event.waitUntil((async () => {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+          await self.registration.unregister();
+        })());
+      });
+    `;
+    expect(evaluateSwSource(src)).toEqual([]);
+  });
+
+  it('still strips real // comments (forbidden token in comment only)', () => {
+    const src = `
+      self.addEventListener('activate', (event) => {
+        event.waitUntil((async () => {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+          await self.registration.unregister();
+        })()); // caches.match(request) mentioned in comment
+      });
+    `;
+    expect(evaluateSwSource(src)).toEqual([]);
+  });
 });
