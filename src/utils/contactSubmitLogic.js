@@ -97,6 +97,19 @@ export async function resolveSubmissionOutcome({
     };
   }
 
+  // Wiring guard: keys resolve to the EmailJS channel but no sender was
+  // provided. Never report success for a message that cannot be sent —
+  // fall back to the visitor's mail client.
+  if (typeof sendEmailFn !== 'function') {
+    return {
+      type: 'emailjs-error',
+      toastType: 'info',
+      message: 'Opening your email app to send message...',
+      mailtoHref: buildMailtoHref(values),
+      shouldReset: false,
+    };
+  }
+
   // 4. EmailJS execution
   const templateParams = {
     name: values.name,
@@ -109,9 +122,8 @@ export async function resolveSubmissionOutcome({
   };
 
   try {
-    if (typeof sendEmailFn === 'function') {
-      await sendEmailFn(serviceId, templateId, templateParams, publicKey);
-    }
+    // The function guard above guarantees sendEmailFn is callable here.
+    await sendEmailFn(serviceId, templateId, templateParams, publicKey);
     return {
       type: 'emailjs-success',
       toastType: 'success',

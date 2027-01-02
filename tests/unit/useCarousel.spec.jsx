@@ -268,6 +268,25 @@ describe('useCarousel — instance contract', () => {
     expect(inst(harness).activeIndex).toBe(6);
   });
 
+  it('setAutoplayPaused makes the user pause sticky until resumed', () => {
+    vi.useFakeTimers();
+    enableVisibilityObservation();
+    harness.render(<TrackProbe total={4} autoplayDelay={100} />);
+    const carousel = inst(harness);
+    carousel.startAutoplay();
+    vi.advanceTimersByTime(100);
+    expect(carousel.activeIndex).toBe(5);
+
+    carousel.setAutoplayPaused(true);
+    carousel.startAutoplay(); // direct start must not override a user pause
+    vi.advanceTimersByTime(500);
+    expect(carousel.activeIndex).toBe(5);
+
+    carousel.setAutoplayPaused(false);
+    vi.advanceTimersByTime(100);
+    expect(carousel.activeIndex).toBe(6);
+  });
+
   it('keeps autoplay disabled when visibility cannot be observed', () => {
     vi.stubGlobal('IntersectionObserver', undefined);
     vi.useFakeTimers();

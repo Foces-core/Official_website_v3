@@ -78,6 +78,9 @@ export default function useCarousel({
     autoplayTimer: null,
     autoplayResumeTimer: null,
     autoplayWanted: false,
+    userPaused: false,
+    // null = no IntersectionObserver callback yet (treated as allowed).
+    isIntersecting: null,
     keyboardOn: false,
     transitioning: false,
     transitionEndsAt: 0,
@@ -274,6 +277,9 @@ export default function useCarousel({
   }
 
   function startAutoplay() {
+    // A user pause (WCAG 2.2.2) is sticky: even a direct startAutoplay()
+    // caller must not override it until setAutoplayPaused(false) runs.
+    if (s.userPaused) return;
     suspendAutoplay();
     cancelAutoplayResume();
     const autoplayDelay = p().autoplayDelay;
@@ -294,6 +300,28 @@ export default function useCarousel({
     s.autoplayWanted = false;
     suspendAutoplay();
     cancelAutoplayResume();
+  }
+
+  // Persistent user pause (WCAG 2.2.2): unlike the quiet-window suspension,
+  // this survives viewport visibility changes until the user resumes.
+  function setAutoplayPaused(paused) {
+    s.userPaused = Boolean(paused);
+    if (s.userPaused) {
+      stopAutoplay();
+    } else if (s.isIntersecting !== false) {
+      startAutoplay();
+    }
+  }
+
+  // IntersectionObserver entry point (kept off the effect closure so the
+  // effect deps stay [wrapperRef, autoplayDelay]).
+  function handleVisibilityChange(intersecting) {
+    s.isIntersecting = intersecting;
+    if (intersecting) {
+      if (!s.userPaused) startAutoplay();
+    } else {
+      stopAutoplay();
+    }
   }
 
   // Quiet window: a user-driven move (button, keyboard, drag release) parks
@@ -461,6 +489,8 @@ export default function useCarousel({
     slideNext,
     startAutoplay,
     stopAutoplay,
+    setAutoplayPaused,
+    handleVisibilityChange,
     enableKeyboard,
     disableKeyboard,
     onPointerDown,
@@ -489,6 +519,7 @@ export default function useCarousel({
       disableKeyboard: () => handlersRef.current.disableKeyboard(),
       startAutoplay: () => handlersRef.current.startAutoplay(),
       stopAutoplay: () => handlersRef.current.stopAutoplay(),
+      setAutoplayPaused: (paused) => handlersRef.current.setAutoplayPaused(paused),
     };
   }
 
@@ -582,13 +613,7 @@ export default function useCarousel({
     const el = wrapperRef?.current;
     if (!el) return;
     const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          handlersRef.current.startAutoplay();
-        } else {
-          handlersRef.current.stopAutoplay();
-        }
-      },
+      ([entry]) => handlersRef.current.handleVisibilityChange(entry.isIntersecting),
       { threshold: 0.1 },
     );
     io.observe(el);

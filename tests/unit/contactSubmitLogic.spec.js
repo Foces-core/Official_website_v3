@@ -135,5 +135,19 @@ describe('contactSubmitLogic pure outcome resolver', () => {
       expect(outcome.shouldReset).toBe(false);
       expect(outcome.error).toBeDefined();
     });
+
+    it('Branch 6: missing sendEmailFn never fake-succeeds; falls back to mailto', async () => {
+      const outcome = await resolveSubmissionOutcome({
+        values: validValues,
+        onLine: true,
+        serviceId: 's',
+        templateId: 't',
+        publicKey: 'p',
+      });
+
+      expect(outcome.type).toBe('emailjs-error');
+      expect(outcome.mailtoHref).toContain('mailto:');
+      expect(outcome.shouldReset).toBe(false);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import useExperienceCapabilities from '../../hooks/useExperienceCapabilities.js';
 import { useBlurImage } from './useBlurImage.js';
@@ -42,7 +42,7 @@ function stripObjectFit(className) {
     .join(' ');
 }
 
-export default function BlurImage({
+function BlurImage({
   src,
   srcSet,
   sizes,
@@ -132,3 +132,7 @@ BlurImage.propTypes = {
   loading: PropTypes.oneOf(['lazy', 'eager']),
   decoding: PropTypes.oneOf(['async', 'sync', 'auto']),
 };
+
+// Memoized: the Execom/Featuring carousels re-render every slide on each
+// autoplay tick; stable image props let React skip the whole subtree.
+export default memo(BlurImage);
