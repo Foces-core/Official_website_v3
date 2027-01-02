@@ -185,7 +185,7 @@ overrides:
   fast-uri: 4.2.4
   nanoid: ^6.0.0
   qs: 6.17.2
-  serialize-javascript: 7.1.4
+  serialize-javascript: 7.1.7
   cross-spawn@>=7.0.0 <7.1.1: 7.1.2
   ws@>=8.0.0 <8.23.4: 8.23.4
   js-yaml@>=4.0.0 <4.3.3: 4.3.3

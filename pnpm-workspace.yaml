@@ -22,7 +22,7 @@ overrides:
   fast-uri: 4.2.4
   nanoid: ^6.0.0
   qs: 6.17.2
-  serialize-javascript: 7.1.4
+  serialize-javascript: 7.1.7
   # Jan-2027 advisory wave (all build/dev toolchain): force the patched
   # same-major releases so `pnpm audit` stays green in CI.
   'cross-spawn@>=7.0.0 <7.1.1': 7.1.2
