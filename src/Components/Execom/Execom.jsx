@@ -17,6 +17,8 @@ function Execom() {
   // autoplay remains disabled, while performance-only profiles stay flat.
   const flatCube = lowPower && !reducedMotion;
   const [activeCube, setActiveCube] = React.useState(0);
+  // Shared WCAG 2.2.2 autoplay-pause state for both responsive instances.
+  const [autoplayPaused, setAutoplayPaused] = React.useState(false);
   // Each TeamCarousel marks itself interacted on pointer use via useCarouselKeyboard.
 
   // Advisor portrait color policy: hover-reveal on desktop (mouse exists),
@@ -127,6 +129,8 @@ function Execom() {
           disableAutoplay={disableAutoplay}
           activeIndex={activeCube}
           onActiveChange={setActiveCube}
+          paused={autoplayPaused}
+          onPausedChange={setAutoplayPaused}
         />
         <TeamCarousel
           widgetId="execom-mobile"
@@ -137,6 +141,8 @@ function Execom() {
           disableAutoplay={disableAutoplay}
           activeIndex={activeCube}
           onActiveChange={setActiveCube}
+          paused={autoplayPaused}
+          onPausedChange={setAutoplayPaused}
         />
       </div>
       <div className="flex justify-center mt-8">

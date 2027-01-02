@@ -7,7 +7,7 @@ import App from './App.jsx';
 import Loader from './Components/Loader/Loader.jsx';
 import ErrorBoundary from './Components/ErrorBoundary/ErrorBoundary.jsx';
 import { lazyWithRetry } from './utils/lazyWithRetry.js';
-import { SPLASH_FAILSAFE_MS, skipSplash, paintReady } from './utils/bootSplashLogic.js';
+import { SPLASH_FAILSAFE_MS, paintReady } from './utils/bootSplashLogic.js';
 import useExperienceCapabilities from './hooks/useExperienceCapabilities.js';
 import './assets/fonts-latin.css';
 import './index.css';
@@ -81,13 +81,10 @@ if (import.meta.env.DEV) {
   }
 }
 
-const Eventpage = lazyWithRetry(() => import('./Pages/EventPage/Eventpage'), 'events-route');
-const TeamsPage = lazyWithRetry(() => import('./Pages/TeamsPage/TeamsPage.jsx'), 'teams-route');
-const ContactUs = lazyWithRetry(
-  () => import('./Components/ContactUs/ContactUs.jsx'),
-  'contact-route',
-);
-const NotFoundLazy = lazyWithRetry(() => import('./Pages/NotFound/NotFound.jsx'), 'not-found');
+const Eventpage = lazyWithRetry(() => import('./Pages/EventPage/Eventpage'));
+const TeamsPage = lazyWithRetry(() => import('./Pages/TeamsPage/TeamsPage.jsx'));
+const ContactUs = lazyWithRetry(() => import('./Components/ContactUs/ContactUs.jsx'));
+const NotFoundLazy = lazyWithRetry(() => import('./Pages/NotFound/NotFound.jsx'));
 
 function ScrollToTop() {
   const { pathname, state, hash } = useLocation();
@@ -134,25 +131,34 @@ PageEntryTransition.propTypes = {
 };
 
 function Root() {
-  const { aosReveals } = useExperienceCapabilities();
+  const { aosReveals, splash: splashEnabled } = useExperienceCapabilities();
   const location = useLocation();
   const hiddenRef = useRef(false);
 
   useEffect(() => {
-    const splash = document.getElementById('boot-splash');
-    if (!splash) return;
+    const bootSplash = document.getElementById('boot-splash');
+    if (!bootSplash) return;
 
-    if (skipSplash(!splash)) {
-      splash.remove();
+    // ADR-0001: slow-network / low-end tiers skip the splash entirely.
+    if (!splashEnabled) {
+      bootSplash.remove();
       return;
     }
 
     let disposed = false;
+    let fadeTimer = 0;
+    const removeSplash = () => {
+      window.clearTimeout(fadeTimer);
+      bootSplash.remove();
+    };
     const hide = () => {
       if (disposed || hiddenRef.current) return;
       hiddenRef.current = true;
-      splash.classList.add('is-fading');
-      splash.remove();
+      bootSplash.classList.add('is-fading');
+      // Keep the node during the 0.7s opacity/visibility transition;
+      // the timer fails safe if transitionend never fires.
+      bootSplash.addEventListener('transitionend', removeSplash, { once: true });
+      fadeTimer = window.setTimeout(removeSplash, 800);
     };
 
     paintReady()
@@ -166,9 +172,11 @@ function Root() {
     return () => {
       disposed = true;
       clearTimeout(failsafe);
+      window.clearTimeout(fadeTimer);
       window.removeEventListener('load', onLoad);
+      bootSplash.removeEventListener('transitionend', removeSplash);
     };
-  }, []);
+  }, [splashEnabled]);
 
   return (
     <>

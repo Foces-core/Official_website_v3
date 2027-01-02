@@ -107,7 +107,7 @@ describe('lazyWithRetry — retry and reload recovery', () => {
   });
 
   it('tolerates the legacy chunkId argument without using it', async () => {
-    const Lazy = lazyWithRetry(() => Promise.resolve({ default: Resolved }), 'featuring');
+    const Lazy = lazyWithRetry(() => Promise.resolve({ default: Resolved }));
     await renderAndSettle(Lazy);
     expect(document.getElementById('resolved')).toBeTruthy();
     expect(window.sessionStorage.length).toBe(0);

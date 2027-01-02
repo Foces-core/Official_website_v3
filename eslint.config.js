@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import js from '@eslint/js';
 import globals from 'globals';
 import react from 'eslint-plugin-react';
@@ -5,6 +6,13 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import * as importX from 'eslint-plugin-import-x';
 import prettier from 'eslint-config-prettier';
+
+// Read the installed React version instead of using the plugin's 'detect':
+// eslint-plugin-react@7.37's detection calls context.getFilename(), removed
+// in ESLint 10, which crashes rule loading.
+const reactVersion = JSON.parse(
+  fs.readFileSync(new URL('./node_modules/react/package.json', import.meta.url), 'utf8'),
+).version;
 
 export default [
   // node_modules and .git are ignored by default in flat config.
@@ -24,7 +32,9 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     settings: {
-      react: { version: '19.2' },
+      // Derived from the installed react package (reactVersion above) so the
+      // setting cannot drift from package.json.
+      react: { version: reactVersion },
       'import-x/resolver': {
         node: {
           extensions: ['.js', '.jsx', '.json'],
